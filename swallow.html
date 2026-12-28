@@ -1,0 +1,1257 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>糖豆对决 · 联机版</title>
+<style>
+  :root{
+    --bg1:#151222; --bg2:#2a2342;
+    --line:rgba(255,255,255,.12);
+    --text:#f4f0ff; --muted:#a79ec2; --accent:#ffd166;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{height:100%;margin:0}
+  body{
+    background:radial-gradient(1100px 620px at 50% -12%,var(--bg2),var(--bg1) 62%);
+    color:var(--text);
+    font-family:"PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,-apple-system,"Noto Sans SC",sans-serif;
+    display:flex;flex-direction:column;min-height:100vh;overflow:hidden;
+  }
+  header{display:flex;align-items:center;gap:10px;padding:12px 16px 4px;flex-wrap:wrap}
+  .brand{font-size:17px;font-weight:700;letter-spacing:.05em}
+  .dotnet{width:8px;height:8px;border-radius:50%;background:#666;flex:0 0 auto}
+  .dotnet.ok{background:#4ade80;box-shadow:0 0 8px #4ade80}
+  .dotnet.bad{background:#ff6b6b}
+  .meta{flex:1;font-size:12px;color:var(--muted);text-align:right}
+  .ghost{
+    border:1px solid var(--line);background:transparent;color:var(--muted);
+    font-size:12px;padding:6px 12px;border-radius:999px;cursor:pointer;font-family:inherit;
+  }
+  main{flex:1;display:flex;min-height:0;padding:6px 16px 14px;flex-direction:column}
+  .screen{display:none;flex:1;flex-direction:column;align-items:center;justify-content:center;min-height:0;width:100%}
+  .screen.on{display:flex}
+
+  h2{margin:0 0 8px;font-size:22px;font-weight:700;text-align:center}
+  .sub{color:var(--muted);font-size:13px;margin:0 0 18px;text-align:center;line-height:1.7;max-width:420px}
+  .primary{
+    border:0;border-radius:999px;padding:13px 36px;font-size:15.5px;font-weight:700;
+    background:linear-gradient(180deg,#ffe08a,#f0b429);color:#2b2110;cursor:pointer;
+    box-shadow:0 10px 26px -10px rgba(240,180,41,.8);font-family:inherit;
+  }
+  .primary:disabled{opacity:.45;cursor:default}
+  .btn{
+    border:1px solid rgba(255,209,102,.55);background:rgba(255,209,102,.12);color:var(--accent);
+    font-size:12.5px;font-weight:700;padding:8px 16px;border-radius:999px;cursor:pointer;font-family:inherit;
+  }
+  .btn:hover{background:rgba(255,209,102,.22)}
+  .btn.cancel{
+    border-color:rgba(255,255,255,.22);background:rgba(255,255,255,.06);color:var(--muted);
+  }
+  .btn.cancel:hover{background:rgba(255,255,255,.13);color:var(--text)}
+
+  .card{background:rgba(255,255,255,.04);border:1px solid var(--line);border-radius:18px;padding:22px 20px;width:min(420px,92vw);text-align:center}
+  .code-input{
+    width:100%;text-align:center;letter-spacing:.5em;text-indent:.5em;font-size:26px;font-weight:700;
+    background:rgba(0,0,0,.25);border:1px solid var(--line);border-radius:14px;color:var(--text);
+    padding:12px;margin:14px 0 16px;font-family:ui-monospace,monospace;outline:none;
+  }
+  .code-input:focus{border-color:rgba(255,209,102,.6)}
+  .code-big{
+    font-size:42px;font-weight:800;letter-spacing:.28em;text-indent:.28em;color:var(--accent);
+    margin:6px 0 10px;font-family:ui-monospace,monospace;
+  }
+  .row-btns{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:6px}
+
+  #scPlay{justify-content:flex-start}
+  .bar{display:flex;align-items:center;justify-content:center;gap:10px;padding:2px 0 6px;flex-wrap:wrap}
+  .pill{font-size:12.5px;color:var(--muted);background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:999px;padding:6px 14px}
+  .pill b{color:var(--text);font-size:14px}
+  .pill.warn{color:#ffb3b3;border-color:rgba(255,107,107,.5);background:rgba(255,107,107,.12)}
+  /* 提示条：独占一行，永远不压住豆子 */
+  .msg{
+    height:38px;flex:0 0 38px;display:flex;align-items:center;justify-content:center;
+    font-size:13px;font-weight:600;color:var(--accent);opacity:0;transform:translateY(-4px);
+    transition:opacity .2s,transform .2s;text-align:center;padding:0 10px;line-height:1.35;
+  }
+  .msg.on{opacity:1;transform:translateY(0)}
+  .status{font-size:13px;color:var(--muted);text-align:center;line-height:1.6;min-height:20px;padding:0 8px}
+  .status.hot{color:var(--accent)}
+  .colwrap{flex:1;min-height:0;display:flex;justify-content:center;align-items:flex-start;overflow:hidden;padding:6px 0}
+  .col{display:flex;flex-direction:column;align-items:center;gap:4px}
+  .bean{
+    border-radius:50%;position:relative;cursor:default;
+    box-shadow:inset 0 -3px 6px rgba(0,0,0,.28),inset 0 2px 4px rgba(255,255,255,.45),0 2px 4px rgba(0,0,0,.35);
+    transition:transform .12s ease,box-shadow .12s ease,opacity .18s ease;opacity:.45;
+  }
+  .bean::after{
+    content:"";position:absolute;left:22%;top:14%;width:30%;height:24%;border-radius:50%;
+    background:rgba(255,255,255,.75);filter:blur(.5px)
+  }
+  .bean.live{opacity:1;cursor:pointer;animation:breathe 1.9s ease-in-out infinite}
+  @keyframes breathe{0%,100%{transform:scale(1)}50%{transform:scale(1.06)}}
+  .bean.full{opacity:1}
+  .bean.sel{opacity:1;outline:3px solid #fff;outline-offset:2px;transform:scale(1.1)}
+  .bean.target{opacity:1;outline:3px dashed #fff;outline-offset:3px;cursor:pointer}
+  .bean.temp{opacity:1;outline:3px dashed var(--accent);outline-offset:3px;cursor:pointer}
+  .bean.anyok{opacity:1;outline:2px solid rgba(255,255,255,.72);outline-offset:2px;cursor:pointer}
+  .bean.anyok:hover{outline-color:var(--accent);transform:scale(1.12)}
+  .bean.dead{opacity:.14;cursor:not-allowed}
+  .bean.path{opacity:.95;box-shadow:0 0 0 2px rgba(255,255,255,.55),0 0 14px rgba(255,255,255,.35)}
+  .bean.vanish{opacity:0;transform:scale(.2)}
+
+  /* 插入用的阴影豆 */
+  .shadow{display:flex;flex-direction:column;align-items:center;gap:0}
+  .sbean{
+    border-radius:50%;flex:0 0 auto;
+    background:radial-gradient(circle at 34% 28%, #514a63, #221d2e 72%);
+    box-shadow:inset 0 -3px 6px rgba(0,0,0,.55),inset 0 2px 3px rgba(255,255,255,.10),0 2px 6px rgba(0,0,0,.45);
+    opacity:.9;
+  }
+  .gap{
+    width:96px;border-radius:10px;cursor:pointer;flex:0 0 auto;
+    transition:background .14s,box-shadow .14s;opacity:.9;
+  }
+  .gap:hover{background:rgba(255,209,102,.34);box-shadow:0 0 0 1px var(--accent)}
+
+  .alert{
+    display:flex;flex-wrap:wrap;align-items:center;gap:8px;
+    background:rgba(255,209,102,.13);border:1px solid rgba(255,209,102,.5);
+    border-radius:12px;padding:8px 10px;margin:0 0 8px;font-size:12px;line-height:1.55;color:var(--accent);
+    width:100%;
+  }
+  .alert span{flex:1;min-width:110px}
+
+  .tools{padding:6px 0 0;min-height:40px;display:flex;flex-direction:column;align-items:center;gap:8px;width:100%}
+  .pal{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+  .pal button{
+    width:42px;height:42px;border-radius:50%;border:0;cursor:pointer;position:relative;
+    box-shadow:inset 0 -3px 6px rgba(0,0,0,.25),0 3px 8px rgba(0,0,0,.4);
+    outline:3px solid transparent;outline-offset:2px;transition:transform .12s,outline-color .12s;
+  }
+  .pal button:hover{transform:translateY(-2px)}
+  .pal button.on{outline-color:#fff;transform:translateY(-2px)}
+  .pal button.dead{opacity:.18;pointer-events:none}
+  .pal button span{position:absolute;inset:0;display:grid;place-items:center;font-size:11px;font-weight:700;color:rgba(0,0,0,.55)}
+  .tip{font-size:12px;color:var(--muted);line-height:1.55;text-align:center}
+  .tip.hot{color:var(--accent)}
+
+  .over-sub{font-size:13.5px;color:var(--muted);line-height:1.9;text-align:center;margin:14px 0 22px;white-space:pre-line}
+  #scOver h2{font-size:34px;letter-spacing:.06em;margin:0}
+  .over-big{
+    font-size:27px;font-weight:800;line-height:1.45;text-align:center;margin:16px 0 0;
+    padding:10px 18px;max-width:min(460px,92vw);
+  }
+  .over-big.win{color:#ffe08a;text-shadow:0 0 24px rgba(255,209,102,.55)}
+  .over-big.lose{color:#ff9db4;text-shadow:0 0 24px rgba(255,107,107,.4);transform:rotate(-2deg)}
+
+  #toast{
+    position:fixed;left:50%;top:14px;transform:translateX(-50%) translateY(-16px);
+    background:rgba(30,26,44,.97);border:1px solid rgba(255,209,102,.45);color:var(--text);
+    padding:10px 18px;border-radius:12px;font-size:13.5px;font-weight:600;opacity:0;pointer-events:none;
+    transition:.24s;z-index:20;max-width:84vw;text-align:center;line-height:1.6;
+  }
+  #toast.on{opacity:1;transform:translateX(-50%) translateY(0)}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">糖豆对决</div>
+  <div class="dotnet" id="netDot"></div>
+  <div class="meta" id="meta"></div>
+  <button class="ghost" id="btnRules">规则</button>
+</header>
+
+<main>
+  <section id="scEntry" class="screen on">
+    <h2>两台设备对战</h2>
+    <p class="sub">一个人开房拿到 4 位房号，另一个人输入房号进来。两边各看各的糖豆，谁也看不见对方的排列。</p>
+    <div class="card">
+      <button class="primary" id="btnCreate">创建房间</button>
+      <div style="height:18px"></div>
+      <input class="code-input" id="inpCode" maxlength="4" placeholder="房号" autocomplete="off">
+      <button class="primary" id="btnJoin">加入房间</button>
+    </div>
+  </section>
+
+  <section id="scLobby" class="screen">
+    <h2>房号</h2>
+    <div class="code-big" id="lobbyCode">----</div>
+    <p class="sub">把这个房号发给对方，他在另一台设备上输入就能进来。</p>
+    <div class="tip" id="lobbyTip">等待对方加入…</div>
+  </section>
+
+  <section id="scPlay" class="screen">
+    <div class="bar">
+      <span class="pill">我剩 <b id="myCount">25</b> 颗</span>
+      <span class="pill">对方剩 <b id="oppCount">25</b> 颗</span>
+      <span class="pill" id="roundPill">第 1 回合</span>
+      <span class="pill" id="clockPill" style="display:none">⏱ <b id="clock">25</b>s</span>
+    </div>
+    <div class="status" id="status"></div>
+    <div class="msg" id="msg"></div>
+    <div class="alert" id="alertBar" style="display:none"></div>
+    <div class="colwrap"><div class="col" id="col"></div></div>
+    <div class="tools" id="tools"></div>
+  </section>
+
+  <section id="scOver" class="screen">
+    <h2 id="ovTitle"></h2>
+    <div class="over-big" id="ovBig"></div>
+    <p class="over-sub" id="ovSub"></p>
+    <div class="row-btns">
+      <button class="primary" id="btnAgain">再来一局</button>
+    </div>
+  </section>
+</main>
+
+<div id="toast" style="display:none"></div>
+
+<script>
+/* =========================================================
+   1. MQTT over WebSocket（QoS1，丢包时由服务端重发）
+   ========================================================= */
+const BROKER = 'wss://broker.emqx.io:8084/mqtt';
+const enc = s => Array.from(new TextEncoder().encode(s));
+const dec = b => new TextDecoder().decode(b);
+
+function varint(n){
+  const out = [];
+  do { let b = n % 128; n = Math.floor(n / 128); if (n > 0) b |= 0x80; out.push(b); } while (n > 0);
+  return out;
+}
+function pack(fixed, body){ return new Uint8Array([fixed, ...varint(body.length), ...body]); }
+function connectBody(cid){
+  const c = enc(cid);
+  return [0x00,0x04,0x4d,0x51,0x54,0x54, 0x04, 0x02, 0x00,0x3c, 0x00, c.length, ...c];
+}
+function subBody(topic){
+  const t = enc(topic);
+  return [0x00,0x01, 0x00, t.length, ...t, 0x01];   // 订阅也要求 QoS1
+}
+function pubBody(topic, pid, str){
+  const t = enc(topic), p = enc(str);
+  return [0x00, t.length, ...t, (pid >> 8) & 0xff, pid & 0xff, ...p];
+}
+
+const MQ = { ws:null, buf:new Uint8Array(0), sub:false, open:false, queue:[], topic:'', pid:0, onMsg:null, onState:null };
+
+function mqttStart(topic, onMsg, onState){
+  MQ.onMsg = onMsg; MQ.onState = onState; MQ.topic = topic;
+  const cid = 'cd' + Math.random().toString(36).slice(2, 10);
+  const ws = new WebSocket(BROKER, 'mqtt');
+  MQ.ws = ws;
+  ws.binaryType = 'arraybuffer';
+  ws.onopen = () => { ws.send(pack(0x10, connectBody(cid))); };
+  ws.onmessage = e => feed(new Uint8Array(e.data));
+  ws.onclose = () => { MQ.open = false; MQ.sub = false; MQ.onState && MQ.onState('closed'); };
+  ws.onerror = () => { MQ.onState && MQ.onState('error'); };
+  setInterval(() => { if (ws.readyState === 1) ws.send(new Uint8Array([0xC0, 0x00])); }, 45000);
+}
+
+function feed(chunk){
+  const b = new Uint8Array(MQ.buf.length + chunk.length);
+  b.set(MQ.buf); b.set(chunk, MQ.buf.length);
+  MQ.buf = b;
+
+  let off = 0;
+  while (true){
+    if (MQ.buf.length - off < 2) break;
+    const fixed = MQ.buf[off];
+    let mul = 1, rem = 0, i = off + 1, ok = false;
+    while (i < MQ.buf.length){
+      const x = MQ.buf[i++];
+      rem += (x & 0x7f) * mul; mul *= 128;
+      if ((x & 0x80) === 0){ ok = true; break; }
+    }
+    if (!ok) break;
+    if (MQ.buf.length < i + rem) break;
+    handle(fixed, MQ.buf.slice(i, i + rem));
+    off = i + rem;
+  }
+  MQ.buf = MQ.buf.slice(off);
+}
+
+function handle(fixed, body){
+  const type = fixed >> 4;
+  if (type === 2){                                  // CONNACK
+    MQ.open = true;
+    MQ.ws.send(pack(0x82, subBody(MQ.topic)));
+  } else if (type === 9){                           // SUBACK
+    MQ.sub = true;
+    MQ.onState && MQ.onState('ready');
+    MQ.queue.forEach(s => publish(s.topic, s.obj));
+    MQ.queue = [];
+  } else if (type === 3){                           // PUBLISH
+    const qos = (fixed >> 1) & 3;
+    const tl = (body[0] << 8) | body[1];
+    let p = 2 + tl;
+    if (qos > 0){
+      const pid = (body[p] << 8) | body[p + 1];
+      p += 2;
+      if (qos === 1) MQ.ws.send(new Uint8Array([0x40, 0x02, (pid >> 8) & 0xff, pid & 0xff]));
+    }
+    const payload = dec(body.slice(p));
+    try { MQ.onMsg && MQ.onMsg(JSON.parse(payload)); } catch (e) {}
+  }
+}
+
+function publish(topic, obj){
+  if (!MQ.sub){ MQ.queue.push({topic, obj}); return; }
+  MQ.pid = (MQ.pid + 1) % 65535 || 1;
+  MQ.ws.send(pack(0x32, pubBody(topic, MQ.pid, JSON.stringify(obj))));
+}
+
+/* =========================================================
+   2. 状态
+   ========================================================= */
+const COLORS = [
+  {n:'红', a:'#ff8a8a', b:'#c92a2a'},
+  {n:'橙', a:'#ffb066', b:'#d9480f'},
+  {n:'黄', a:'#ffe066', b:'#e0a30b'},
+  {n:'绿', a:'#7ee08a', b:'#2b8a3e'},
+  {n:'蓝', a:'#7cc4ff', b:'#1864ab'},
+  {n:'紫', a:'#b9a2ff', b:'#5f3dc4'},
+  {n:'粉', a:'#ffa3c9', b:'#c2255c'}
+];
+const NAME = i => COLORS[i].n;
+const swBg = c => `radial-gradient(circle at 32% 26%, #ffffff88, transparent 46%), linear-gradient(160deg, ${c.a}, ${c.b})`;
+
+const G = {
+  role:null, room:'', topic:'',
+  col:[], oppCount:25,
+  pending:null,          // 本回合我要消的颜色（可能被静默替换过）
+  pendingOrigin:null,    // 对方实际指定的颜色
+  substituted:false,
+  phase:'entry',
+  mode:'normal',         // normal | ex | duel
+  r:0,                   // 回合序号（每次指定颜色 +1），用于防止抢跑/重放
+  lastPickR:0,
+  sel:null, cands:[], killChoice:null,
+  exSel:[],
+  secret:null,
+  guessLeft:0, guessed:[],
+  attackInfo:null, insertColor:null,
+  guesses:0,
+  busy:false,
+  waitNote:'',
+  winner:null
+};
+
+/* 计时器 */
+const TURN_MS = 25000;
+let deadline = 0, timerId = null, tickId = null;
+
+function armTimer(){
+  clearTimeout(timerId); clearInterval(tickId);
+  deadline = Date.now() + TURN_MS;
+  timerId = setTimeout(onTimeout, TURN_MS);
+  tickId = setInterval(updateClock, 250);
+  updateClock();
+}
+function stopTimer(){
+  clearTimeout(timerId); clearInterval(tickId);
+  timerId = null; tickId = null; deadline = 0;
+  const p = document.getElementById('clockPill');
+  if (p) p.style.display = 'none';
+}
+function updateClock(){
+  const p = document.getElementById('clockPill');
+  const el = document.getElementById('clock');
+  if (!p || !el) return;
+  if (!deadline){ p.style.display = 'none'; return; }
+  const left = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
+  p.style.display = '';
+  el.textContent = left;
+  p.className = 'pill' + (left <= 7 ? ' warn' : '');
+}
+
+let toastTimer = null;
+function toast(msg){
+  const el = document.getElementById('msg');
+  el.textContent = msg;
+  el.classList.add('on');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { el.classList.remove('on'); }, 3200);
+}
+
+/* ---------------- 生成 ---------------- */
+function buildColumn(){
+  const counts = new Array(7).fill(3);
+  for (let k = 0; k < 4; k++) counts[Math.floor(Math.random() * 7)]++;
+  const out = [];
+  for (let i = 0; i < 25; i++){
+    const L = out.length;
+    const banned = (L >= 2 && out[L-1] === out[L-2]) ? out[L-1] : -1;
+    const pool = [];
+    for (let c = 0; c < 7; c++) if (counts[c] > 0 && c !== banned) pool.push(c);
+    if (!pool.length) for (let c = 0; c < 7; c++) if (counts[c] > 0) pool.push(c);
+    const total = pool.reduce((s, c) => s + counts[c], 0);
+    let r = Math.random() * total, pick = pool[0];
+    for (const c of pool){ r -= counts[c]; if (r <= 0){ pick = c; break; } }
+    counts[pick]--; out.push(pick);
+  }
+  return out;
+}
+const pickOf = a => a[Math.floor(Math.random() * a.length)];
+
+/* ---------------- 发送 ---------------- */
+function send(t, d){ publish(G.topic, Object.assign({ t, from:G.role, r:G.r }, d ? { d } : {})); }
+
+/* =========================================================
+   3. 房间
+   ========================================================= */
+const ALPH = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+function makeRoom(){
+  let s = '';
+  for (let i = 0; i < 4; i++) s += ALPH[Math.floor(Math.random() * ALPH.length)];
+  return s;
+}
+
+function createRoom(){
+  G.role = 'h';
+  G.room = makeRoom();
+  G.topic = 'candyduel/v2/' + G.room;
+  G.phase = 'lobby';
+  document.getElementById('lobbyCode').textContent = G.room;
+  document.getElementById('lobbyTip').textContent = '等待对方加入…';
+  render();
+  mqttStart(G.topic, onMsg, onNet);
+  send('hello');
+  setTimeout(() => { if (G.phase === 'lobby') send('hello'); }, 1800);
+}
+
+function joinRoom(){
+  const code = (document.getElementById('inpCode').value || '').trim().toUpperCase();
+  if (code.length !== 4){ toast('房号是 4 位'); return; }
+  G.role = 'g';
+  G.room = code;
+  G.topic = 'candyduel/v2/' + code;
+  G.phase = 'lobby';
+  document.getElementById('lobbyCode').textContent = code;
+  document.getElementById('lobbyTip').textContent = '正在进入…';
+  render();
+  mqttStart(G.topic, onMsg, onNet);
+  send('hello');
+  setTimeout(() => { if (G.phase === 'lobby') send('hello'); }, 1800);
+}
+
+function onNet(s){
+  const dot = document.getElementById('netDot');
+  if (s === 'ready'){ dot.className = 'dotnet ok'; }
+  else if (s === 'closed' || s === 'error'){ dot.className = 'dotnet bad'; }
+  else { dot.className = 'dotnet'; }
+}
+
+/* =========================================================
+   4. 开局
+   ========================================================= */
+function resetState(){
+  G.col = buildColumn();
+  G.oppCount = 25;
+  G.pending = null; G.pendingOrigin = null; G.substituted = false;
+  G.r = 0; G.lastPickR = 0;
+  G.sel = null; G.cands = []; G.killChoice = null;
+  G.exSel = [];
+  G.secret = null; G.guessLeft = 0; G.guessed = [];
+  G.attackInfo = null; G.insertColor = null;
+  G.guesses = 0; G.busy = false; G.waitNote = '';
+  G.mode = 'normal'; G.winner = null;
+}
+
+function beginHost(){
+  resetState();
+  send('start');
+  G.phase = 'wait';
+  G.waitNote = '等对方给你指定颜色…';
+  render();
+}
+
+function beginGuest(){
+  resetState();
+  G.phase = 'pick';
+  render();
+}
+
+/* =========================================================
+   5. 消息
+   ========================================================= */
+function onMsg(m){
+  if (!m || m.from === G.role) return;
+
+  switch (m.t){
+    case 'hello':
+      if (G.role === 'h' && (G.phase === 'lobby' || G.phase === 'over')){
+        document.getElementById('lobbyTip').textContent = '对方已连接，正在开局…';
+        beginHost();
+      } else if (G.role === 'g' && G.phase === 'lobby'){
+        send('hello');
+      }
+      break;
+
+    case 'start':
+      if (G.role === 'g') beginGuest();
+      break;
+
+    case 'pick': {
+      if (G.phase === 'over') break;
+      if (typeof m.r === 'number'){
+        if (m.r <= G.lastPickR) break;          // 重放/重复的指定，直接忽略
+        G.lastPickR = m.r; G.r = m.r;
+      }
+      G.busy = false;
+      G.sel = null; G.cands = []; G.killChoice = null;
+      G.pendingOrigin = m.d.c;
+      const has = G.col.indexOf(m.d.c) >= 0;
+      if (has){
+        G.pending = m.d.c; G.substituted = false;
+        toast(`对方指定了「${NAME(m.d.c)}」`);
+      } else {
+        // 没有这个颜色：静默换成自己有的颜色，不告诉对方，避免试探
+        const avail = [...new Set(G.col)];
+        G.pending = pickOf(avail);
+        G.substituted = true;
+        toast(`对方指定了「${NAME(m.d.c)}」，你没有 → 本回合按「${NAME(G.pending)}」消`);
+      }
+      G.phase = 'act';
+      render();
+      break;
+    }
+
+    case 'moved': {
+      if (typeof m.r === 'number' && m.r < G.r) break;   // 过期回执
+      const before = G.oppCount;
+      G.oppCount = m.d.left;
+      announce(before, G.oppCount);
+      if (m.d.left === 0){                    // 对方清零 → 对方判负
+        finish(G.role);
+        render();
+        break;
+      }
+      G.phase = 'wait';
+      G.waitNote = '对方正在给你指定颜色…';
+      render();
+      break;
+    }
+
+    case 'attack': {
+      if (G.phase === 'over') break;
+      if (typeof m.r === 'number' && m.r < G.lastPickR) break;
+      if (typeof m.r === 'number'){ G.lastPickR = m.r; G.r = m.r; }
+      G.busy = false;
+      resolveIncomingAttack(m.d.a, m.d.b);
+      break;
+    }
+
+    case 'attackNone': {
+      G.attackInfo = m.d.info;
+      G.phase = 'ex_insert';
+      render();
+      break;
+    }
+
+    case 'insertAt': {
+      doInsert(m.d.k);
+      break;
+    }
+
+    case 'attackDone': {
+      const before = G.oppCount;
+      G.oppCount = m.d.left;
+      announce(before, G.oppCount);
+      afterAttackDone(m.d.left);
+      break;
+    }
+
+    case 'lock': {
+      G.phase = 'ex_guess';
+      G.guessLeft = 2; G.guessed = [];
+      render();
+      toast('对方已经藏好颜色，开始猜');
+      break;
+    }
+
+    case 'guess':
+      onGuessReceived(m.d.c);
+      break;
+
+    case 'guessResult':
+      if (m.d.hit){ finish(m.d.winner); render(); return; }
+      render();
+      break;
+
+    case 'dice':
+      beginDuelGuess(m.d.first);
+      break;
+
+    case 'over':
+      finish(m.d.winner);
+      render();
+      break;
+  }
+}
+
+function announce(before, after){
+  if (after >= before) return;
+  if (after > 10 || after < 5) return;
+  toast(`对方只剩 ${after} 颗了`);
+}
+
+/* =========================================================
+   6. 常规回合
+   ========================================================= */
+function chooseColor(c){
+  if (G.phase !== 'pick') return;
+  G.r++;
+  send('pick', { c });
+  G.phase = 'wait';
+  G.waitNote = '等对方消豆…';
+  render();
+}
+
+function onBeanClick(i){
+  if (G.phase !== 'act' || G.busy || G.killChoice) return;
+  if (G.sel === null && G.col[i] !== G.pending) return;
+
+  if (G.sel === null){
+    G.sel = i;
+    G.cands = findTargets(i);
+    render();
+    return;
+  }
+  if (i === G.sel) return;
+
+  const t = G.cands.find(x => x.idx === i);
+  if (!t) return;
+
+  if (t.mode === 'normal'){
+    const a = Math.min(G.sel, t.idx), b = Math.max(G.sel, t.idx);
+    if (b - a + 1 >= G.col.length && G.col.length <= 5){
+      G.killChoice = { a, b };               // 会把自己清空＝判负，先问一句
+      render();
+      return;
+    }
+  }
+  doRemove(G.sel, t);
+}
+
+function findTargets(i){
+  const col = G.col, c = col[i];
+  const cnt = col.filter(x => x === c).length;
+  const out = [];
+
+  if (cnt === 1){
+    col.forEach((x, j) => {
+      if (j === i) return;
+      const a = Math.min(i, j), b = Math.max(i, j);
+      if (b - a + 1 >= col.length) return;
+      out.push({ idx:j, mode:'any' });
+    });
+    return out;
+  }
+
+  let up = -1, down = -1;
+  for (let j = i - 1; j >= 0; j--) if (col[j] === c){ up = j; break; }
+  for (let j = i + 1; j < col.length; j++) if (col[j] === c){ down = j; break; }
+  if (up >= 0) out.push({ idx:up, mode:'normal' });
+  if (down >= 0) out.push({ idx:down, mode:'normal' });
+  if (!out.length){
+    if (i - 1 >= 0) out.push({ idx:i-1, mode:'temp' });
+    if (i + 1 < col.length) out.push({ idx:i+1, mode:'temp' });
+  }
+  return out;
+}
+
+function idxsFor(start, t){
+  if (t.mode === 'self') return [start];
+  if (t.mode === 'normal' || t.mode === 'any'){
+    const a = Math.min(start, t.idx), b = Math.max(start, t.idx);
+    const out = [];
+    for (let i = a; i <= b; i++) out.push(i);
+    return out;
+  }
+  return [start, t.idx];
+}
+
+function doRemove(start, t){
+  if (G.busy) return;
+  const idxs = idxsFor(start, t);
+  G.busy = true;
+  stopTimer();
+  idxs.forEach(i => {
+    const el = document.querySelector(`.bean[data-i="${i}"]`);
+    if (el) el.classList.add('vanish');
+  });
+  setTimeout(() => commitMyRemoval(idxs), 200);
+}
+
+function chooseKill(all){
+  const k = G.killChoice;
+  if (!k) return;
+  const idxs = [];
+  if (all){ for (let i = k.a; i <= k.b; i++) idxs.push(i); }
+  else idxs.push(k.a);
+  G.killChoice = null;
+  G.busy = true;
+  idxs.forEach(i => {
+    const el = document.querySelector(`.bean[data-i="${i}"]`);
+    if (el) el.classList.add('vanish');
+  });
+  setTimeout(() => commitMyRemoval(idxs), 200);
+}
+
+function commitMyRemoval(idxs){
+  G.col = G.col.filter((_, i) => !idxs.includes(i));
+  G.sel = null; G.cands = []; G.busy = false;
+  const left = G.col.length;
+  send('moved', { left });
+
+  if (left === 0){                                // 自己清零 = 判负
+    send('over', { winner: other() });
+    finish(other());
+    return;
+  }
+  if (left === 1){ toOne(); return; }
+
+  G.phase = 'pick';
+  render();
+}
+
+/* =========================================================
+   7. 加时赛
+   ========================================================= */
+function toOne(){
+  G.mode = 'ex';
+  if (G.oppCount === 1){                          // 双方各一颗 → 我掷骰子
+    G.mode = 'duel';
+    const first = Math.random() < 0.5 ? 'h' : 'g';
+    send('dice', { first });
+    beginDuelGuess(first);
+    return;
+  }
+  G.phase = 'ex_attack';
+  G.exSel = [];
+  render();
+  toast('只剩最后一颗，进入加时赛：为对手选两颗');
+}
+
+function exPickColor(c){
+  if (G.phase !== 'ex_attack') return;
+  if (G.exSel.length >= 2) return;
+  G.exSel.push(c);                                // 允许选两个相同颜色
+  render();
+  if (G.exSel.length === 2){
+    const a = G.exSel[0], b = G.exSel[1];
+    G.exSel = [];
+    G.r++;
+    G.phase = 'ex_wait';
+    G.waitNote = '等对手结算这次攻击…';
+    send('attack', { a, b });
+    render();
+  }
+}
+
+function resolveIncomingAttack(c1, c2){
+  const col = G.col;
+  const px = [], py = [];
+  col.forEach((c, i) => { if (c === c1) px.push(i); if (c === c2) py.push(i); });
+
+  let pair = null;
+  if (c1 === c2){
+    if (px.length >= 2) pair = [px[0], px[px.length - 1]];   // 同色两刀：取最长跨度
+  } else {
+    px.forEach(i => py.forEach(j => {
+      if (!pair || Math.abs(i - j) > Math.abs(pair[0] - pair[1])) pair = [i, j];
+    }));
+  }
+
+  if (pair){
+    const a = Math.min(pair[0], pair[1]), b = Math.max(pair[0], pair[1]);
+    const n = b - a + 1;
+    G.col = col.filter((_, i) => i < a || i > b);
+    const left = G.col.length;
+    send('attackDone', { removed:n, left });
+    render();
+    toast(`被砍掉 ${n} 颗，剩 ${left} 颗`);
+    if (left === 0){                              // 被砍到清零 = 判负
+      send('over', { winner: other() });
+      finish(other());
+      return;
+    }
+    if (left === 1){ toOne(); return; }
+    return;
+  }
+
+  if (c1 === c2){
+    // 同色但不足两颗：这一刀无效，不做任何操作
+    send('attackDone', { removed:0, left:col.length });
+    render();
+    toast('对方这一刀落空了');
+    return;
+  }
+
+  let info = null;
+  if (px.length === 1 && py.length === 0) info = c1;
+  else if (py.length === 1 && px.length === 0) info = c2;
+  if (info === null) info = pickOf(col);
+
+  G.insertColor = info;
+  G.phase = 'ex_wait';
+  send('attackNone', { info });
+  render();
+  toast('对方要往你的串里塞一颗豆子');
+}
+
+function doInsert(k){
+  if (G.phase === 'over') return;
+  const col = G.col;
+  const ic = G.insertColor;
+  col.splice(k, 0, ic);
+
+  let up = -1, down = -1;
+  for (let j = k - 1; j >= 0; j--) if (col[j] === ic){ up = j; break; }
+  for (let j = k + 1; j < col.length; j++) if (col[j] === ic){ down = j; break; }
+  const mate = (up >= 0 && down >= 0) ? ((k - up <= down - k) ? up : down) : (up >= 0 ? up : down);
+
+  let removed = 1;
+  if (mate >= 0){
+    const a = Math.min(k, mate), b = Math.max(k, mate);
+    removed = b - a + 1;
+    G.col = col.filter((_, i) => i < a || i > b);
+  } else {
+    G.col = col;
+  }
+  const left = G.col.length;
+  send('attackDone', { removed, left });
+  render();
+  if (left === 0){ send('over', { winner: other() }); finish(other()); return; }
+  if (left === 1){ toOne(); return; }
+}
+
+function afterAttackDone(left){
+  render();
+  if (left === 0){                                // 对方清零 → 对方判负
+    send('over', { winner: G.role });
+    finish(G.role);
+    return;
+  }
+  if (left === 1){                                // 双方各一颗 → 等我掷骰子？由被砍方掷，这里只等
+    G.mode = 'duel';
+    G.phase = 'duel_wait';
+    render();
+    return;
+  }
+  G.phase = 'ex_lock';
+  render();
+}
+
+function lockColor(c){
+  if (G.phase !== 'ex_lock') return;
+  G.col = [c];
+  G.secret = c;
+  G.guesses = 0;
+  G.mode = 'ex';
+  G.phase = 'ex_guess_wait';
+  G.waitNote = '等对方猜…';
+  send('lock');
+  render();
+  toast('藏好了，等对方猜');
+}
+
+function onGuessReceived(c){
+  const hit = (G.col[0] === c);
+  if (hit){
+    send('guessResult', { hit:true, winner: other() });
+    finish(other());
+    return;
+  }
+  send('guessResult', { hit:false });
+  G.guesses = (G.guesses || 0) + 1;
+  if (G.guesses >= 2){
+    G.guesses = 0;
+    if (G.mode === 'duel'){
+      send('dice', { first: G.role });
+      beginDuelGuess(G.role);
+    } else {
+      send('over', { winner: G.role });
+      finish(G.role);
+    }
+  }
+}
+
+function beginDuelGuess(first){
+  G.mode = 'duel';
+  G.guesses = 0;
+  G.guessLeft = 2;
+  G.guessed = [];
+  G.phase = (first === G.role) ? 'duel_guess' : 'duel_wait';
+  if (G.phase === 'duel_wait') G.waitNote = '等对方猜…';
+  render();
+}
+
+/* =========================================================
+   8. 结束
+   ========================================================= */
+function other(){ return G.role === 'h' ? 'g' : 'h'; }
+
+function finish(winnerRole){
+  stopTimer();
+  G.phase = 'over';
+  G.winner = winnerRole;
+  const win = (winnerRole === G.role);
+  const t = document.getElementById('ovTitle');
+  const big = document.getElementById('ovBig');
+  if (win){
+    t.textContent = '你赢了';
+    big.textContent = '对手的糖豆被清空了 🏆';
+    big.className = 'over-big win';
+  } else {
+    t.textContent = '再练练';
+    big.textContent = '糖豆被吃掉了 🍬😤';
+    big.className = 'over-big lose';
+  }
+  document.getElementById('ovSub').textContent =
+    `我的糖豆剩 ${G.col.length} 颗 · 对方剩 ${G.oppCount} 颗\n房号 ${G.room}`;
+  render();
+}
+
+/* =========================================================
+   9. 25 秒超时自动行动
+   ========================================================= */
+const ACTABLE = ['pick','act','ex_attack','ex_insert','ex_lock','ex_guess','duel_guess'];
+
+function onTimeout(){
+  if (G.phase === 'over') return;
+  const ph = G.phase;
+  if (ACTABLE.indexOf(ph) < 0) return;
+  toast('时间到，自动执行');
+
+  if (ph === 'pick'){ chooseColor(Math.floor(Math.random() * 7)); return; }
+
+  if (ph === 'act'){
+    if (G.busy) return;
+    const c = G.pending;
+    if (G.killChoice){ chooseKill(false); return; }
+    if (G.sel === null){
+      const idxs = G.col.map((x, i) => x === c ? i : -1).filter(i => i >= 0);
+      if (!idxs.length) return;
+      onBeanClick(pickOf(idxs));
+      if (G.phase !== 'act') return;
+    }
+    if (G.killChoice){ chooseKill(false); return; }
+    if (G.cands && G.cands.length){ onBeanClick(pickOf(G.cands).idx); return; }
+    if (G.sel !== null){ doRemove(G.sel, { idx:G.sel, mode:'self' }); }
+    return;
+  }
+
+  if (ph === 'ex_attack'){
+    while (G.exSel.length < 2) G.exSel.push(Math.floor(Math.random() * 7));
+    const a = G.exSel[0], b = G.exSel[1];
+    G.exSel = []; G.r++;
+    G.phase = 'ex_wait'; G.waitNote = '等对手结算这次攻击…';
+    send('attack', { a, b });
+    render();
+    return;
+  }
+
+  if (ph === 'ex_insert'){ send('insertAt', { k: Math.floor(Math.random() * (G.oppCount + 1)) }); G.phase = 'ex_wait'; render(); return; }
+
+  if (ph === 'ex_lock'){ lockColor(Math.floor(Math.random() * 7)); return; }
+
+  if (ph === 'ex_guess' || ph === 'duel_guess'){
+    const left = [0,1,2,3,4,5,6].filter(c => !G.guessed.includes(c));
+    if (!left.length) return;
+    const c = pickOf(left);
+    G.guessed.push(c);
+    G.guessLeft--;
+    send('guess', { c });
+    render();
+    return;
+  }
+}
+
+/* =========================================================
+   10. 渲染
+   ========================================================= */
+function show(id){
+  ['scEntry','scLobby','scPlay','scOver'].forEach(s =>
+    document.getElementById(s).classList.toggle('on', s === id));
+}
+
+function render(){
+  if (G.phase === 'entry'){ stopTimer(); show('scEntry'); return; }
+  if (G.phase === 'lobby'){ stopTimer(); show('scLobby'); return; }
+  if (G.phase === 'over'){ stopTimer(); show('scOver'); return; }
+
+  show('scPlay');
+  document.getElementById('myCount').textContent = G.col.length;
+  document.getElementById('oppCount').textContent = G.oppCount;
+  document.getElementById('roundPill').textContent = `第 ${Math.max(1, G.r)} 回合`;
+  document.getElementById('status').innerHTML = statusText();
+  document.getElementById('status').className = 'status' + (isHot() ? ' hot' : '');
+  document.getElementById('tools').innerHTML = toolsHtml();
+  renderAlert();
+  renderBoard();
+
+  if (G._ph !== G.phase){ stopTimer(); G._ph = G.phase; }
+  if (ACTABLE.indexOf(G.phase) >= 0){ if (!timerId) armTimer(); }
+  else stopTimer();
+}
+
+function statusText(){
+  switch (G.phase){
+    case 'wait': return G.waitNote || '等对方动作…';
+    case 'pick': return '给对方指定一个颜色';
+    case 'act': {
+      const lone = G.col.filter(x => x === G.pending).length === 1;
+      return G.substituted
+        ? `你没有「${NAME(G.pendingOrigin)}」，本回合按「${NAME(G.pending)}」消${lone ? '（只剩一颗）' : ''}`
+        : `用「${NAME(G.pending)}」消豆${lone ? '（只剩一颗）' : ''}`;
+    }
+    case 'ex_attack': return '加时赛：给对手选两颗颜色（可以相同）';
+    case 'ex_wait': return G.waitNote || '等对手结算…';
+    case 'ex_insert': return `往对手串里塞一颗「${NAME(G.attackInfo)}」：点两条豆子之间的缝`;
+    case 'ex_lock': return '把最后一颗变成某个颜色，锁死';
+    case 'ex_guess': return `猜对方的颜色，还剩 ${G.guessLeft} 次`;
+    case 'ex_guess_wait': return '等对方猜…';
+    case 'duel_guess': return `互猜：轮到你，还剩 ${G.guessLeft} 次`;
+    case 'duel_wait': return '互猜：等对方猜…';
+    default: return '';
+  }
+}
+
+function isHot(){
+  return ['pick','act','ex_attack','ex_insert','ex_lock','ex_guess','duel_guess'].indexOf(G.phase) >= 0;
+}
+
+function pal(act, on, dead){
+  dead = dead || [];
+  return `<div class="pal">${COLORS.map((c, i) =>
+    `<button data-act="${act}" data-c="${i}" class="${on && on.indexOf(i) >= 0 ? 'on' : ''}${dead.indexOf(i) >= 0 ? ' dead' : ''}" style="background:${swBg(c)}"><span>${c.n}</span></button>`
+  ).join('')}</div>`;
+}
+
+function toolsHtml(){
+  switch (G.phase){
+    case 'pick':
+      return pal('pick') + `<div class="tip">对方只能用你选的这个颜色${G.oppCount <= 0 ? '' : ''}</div>`;
+    case 'act': {
+      const tip = G.sel === null
+        ? `点一颗「${NAME(G.pending)}」`
+        : '点亮起来的那颗，中间全部消失';
+      const cancel = (G.sel !== null || G.killChoice)
+        ? `<button class="btn cancel" data-act="cancelSel">取消选择</button>` : '';
+      return `<div class="tip hot">${tip}</div>` + cancel;
+    }
+    case 'ex_attack': {
+      const n = G.exSel.length;
+      const label = n === 0 ? '点第一个颜色' : (n === 1 ? '再点一个（可与第一个相同）' : '');
+      return pal('ex2', G.exSel) +
+        `<div class="tip hot">已选 ${n} / 2　${label}</div>` +
+        (n ? `<button class="btn cancel" data-act="cancelEx">取消选择</button>` : '');
+    }
+    case 'ex_lock':
+      return pal('lock') + `<div class="tip">选定就锁死，对方连猜两次</div>`;
+    case 'ex_guess':
+    case 'duel_guess':
+      return pal('guess', [], G.guessed) + `<div class="tip hot">还剩 ${G.guessLeft} 次机会</div>`;
+    default:
+      return `<div class="tip"></div>`;
+  }
+}
+
+function renderAlert(){
+  const bar = document.getElementById('alertBar');
+  if (G.phase === 'act' && G.killChoice){
+    bar.style.display = 'flex';
+    bar.innerHTML = `<span>这一下会把你自己的豆子清空，清空即输</span>
+      <button class="btn" data-act="killOne">只消一颗</button>
+      <button class="btn" data-act="killAll">照样清空</button>`;
+    return;
+  }
+  if (G.phase === 'act' && G.sel !== null && G.col.filter(x => x === G.pending).length === 1){
+    bar.style.display = 'flex';
+    bar.innerHTML = `<span>「${NAME(G.pending)}」只剩一颗，可点任意一颗，或只移除它</span>
+      <button class="btn" data-act="self">只移除这一颗</button>`;
+    return;
+  }
+  bar.style.display = 'none';
+  bar.innerHTML = '';
+}
+
+function beanSize(n){
+  const box = document.querySelector('.colwrap');
+  const H = (box && box.clientHeight ? box.clientHeight : 620) - 8;
+  const gap = n > 18 ? 3 : 4;
+  let d = Math.floor((H - (n - 1) * gap) / n);
+  return Math.max(7, Math.min(32, d));
+}
+
+function renderBoard(){
+  if (G.phase === 'ex_insert'){ renderShadows(); return; }
+  document.getElementById('col').className = 'col';
+  renderBeans();
+}
+
+function renderBeans(){
+  const wrap = document.getElementById('col');
+  wrap.className = 'col';
+  const n = G.col.length || 1;
+  const d = beanSize(n);
+  const gap = n > 18 ? 3 : 4;
+  wrap.style.gap = gap + 'px';
+  wrap.innerHTML = '';
+
+  const pc = G.pending;
+  const lone = G.phase === 'act' && G.col.filter(x => x === pc).length === 1;
+  const pathSet = new Set();
+  if (G.sel !== null){
+    G.cands.forEach(t => {
+      if (t.mode === 'normal'){
+        for (let i = Math.min(G.sel, t.idx) + 1; i < Math.max(G.sel, t.idx); i++) pathSet.add(i);
+      }
+    });
+  }
+
+  G.col.forEach((c, i) => {
+    const el = document.createElement('div');
+    el.className = 'bean';
+    el.dataset.i = i;
+    el.style.width = d + 'px';
+    el.style.height = d + 'px';
+    el.style.background = swBg(COLORS[c]);
+
+    if (G.phase === 'act' && !G.busy){
+      if (G.sel === null){
+        if (c === pc) el.classList.add('live');
+      } else if (i === G.sel){
+        el.classList.add('sel');
+      } else {
+        const t = G.cands.find(x => x.idx === i);
+        if (t) el.classList.add(t.mode === 'normal' ? 'target' : t.mode === 'any' ? 'anyok' : 'temp');
+        else if (pathSet.has(i)) el.classList.add('path');
+        else if (lone) el.classList.add('dead');
+      }
+    } else {
+      el.classList.add('full');
+    }
+    wrap.appendChild(el);
+  });
+}
+
+/* 插入时显示对方豆子的「阴影」：能看位置和数量，看不到颜色 */
+function renderShadows(){
+  const wrap = document.getElementById('col');
+  wrap.className = 'shadow';
+  wrap.style.gap = '0';
+  wrap.innerHTML = '';
+  const n = Math.max(1, G.oppCount);
+  const box = document.querySelector('.colwrap');
+  const H = (box && box.clientHeight ? box.clientHeight : 620) - 8;
+  const gapH = n <= 10 ? 22 : (n <= 18 ? 15 : 10);
+  let d = Math.floor((H - (n + 1) * gapH) / n);
+  d = Math.max(5, Math.min(30, d));
+
+  for (let k = 0; k <= n; k++){
+    const g = document.createElement('div');
+    g.className = 'gap';
+    g.style.height = gapH + 'px';
+    g.dataset.act = 'slot';
+    g.dataset.k = k;
+    wrap.appendChild(g);
+    if (k < n){
+      const b = document.createElement('div');
+      b.className = 'sbean';
+      b.style.width = d + 'px';
+      b.style.height = d + 'px';
+      wrap.appendChild(b);
+    }
+  }
+}
+
+/* =========================================================
+   11. 事件
+   ========================================================= */
+document.getElementById('btnCreate').onclick = createRoom;
+document.getElementById('btnJoin').onclick = joinRoom;
+document.getElementById('btnAgain').onclick = () => {
+  if (G.role === 'h'){ resetState(); beginHost(); }
+  else { G.phase = 'lobby'; document.getElementById('lobbyTip').textContent = '正在等待重新开局…'; render(); send('hello'); }
+};
+
+document.getElementById('col').addEventListener('click', e => {
+  const gap = e.target.closest('.gap');
+  if (gap && G.phase === 'ex_insert'){
+    const k = Number(gap.dataset.k);
+    G.r = G.r;
+    send('insertAt', { k });
+    G.phase = 'ex_wait';
+    G.waitNote = '等对手结算…';
+    render();
+    return;
+  }
+  const el = e.target.closest('.bean');
+  if (!el || G.phase !== 'act' || G.busy) return;
+  onBeanClick(Number(el.dataset.i));
+});
+
+document.getElementById('tools').addEventListener('click', e => {
+  const el = e.target.closest('[data-act]');
+  if (!el) return;
+  const a = el.dataset.act;
+  const c = Number(el.dataset.c);
+  if (a === 'pick') chooseColor(c);
+  else if (a === 'ex2') exPickColor(c);
+  else if (a === 'cancelSel'){
+    if (G.phase !== 'act' || G.busy) return;
+    G.sel = null; G.cands = []; G.killChoice = null;
+    render();
+  }
+  else if (a === 'cancelEx'){
+    if (G.phase !== 'ex_attack') return;
+    G.exSel = [];
+    render();
+  }
+  else if (a === 'lock') lockColor(c);
+  else if (a === 'guess'){
+    if (G.guessed.includes(c)) return;
+    const left = [0,1,2,3,4,5,6].filter(x => !G.guessed.includes(x)).length;
+    if (left <= 0) return;
+    G.guessed.push(c);
+    G.guessLeft--;
+    send('guess', { c });
+    render();
+  }
+});
+
+document.getElementById('alertBar').addEventListener('click', e => {
+  const el = e.target.closest('[data-act]');
+  if (!el) return;
+  if (el.dataset.act === 'killAll') chooseKill(true);
+  else if (el.dataset.act === 'killOne') chooseKill(false);
+  else if (el.dataset.act === 'self') doRemove(G.sel, { idx:G.sel, mode:'self' });
+});
+
+document.getElementById('btnRules').onclick = () => {
+  alert('规则：\n\n' +
+    '• 每人 25 颗糖豆，7 色，同色最多两连。\n' +
+    '• 轮到你：先给对方指定一个颜色。对方若没有这个颜色，会静默换成自己有的颜色，不会告诉你。\n' +
+    '• 被指定的人只能用这个颜色，点一颗、再点最近同色那颗，中间连两端一起消失。\n' +
+    '• 某色只剩一颗：可点任意一颗（不能一次清空），也可只移除这一颗。\n' +
+    '• 自己的豆子清零 = 判负，对方获胜。\n' +
+    '• 5 颗以内若这一下会清空自己，会先问一句，可选只消一颗。\n' +
+    '• 只剩 1 颗进入加时赛：先给对手选两颗颜色（可以相同），砍掉之间所有豆子；同色不足两颗则这一刀无效。\n' +
+    '• 对手没有那两种颜色时：它会给你一点信息，你可以往它的串里盲塞一颗豆子（只看得到位置，看不到颜色）。\n' +
+    '• 对方也被砍到 1 颗 → 掷骰子定先后，轮流连猜两次，猜中把对方淘汰。\n' +
+    '• 每次行动 25 秒，超时自动执行。');
+};
+
+window.addEventListener('resize', () => {
+  if (['entry','lobby','over'].indexOf(G.phase) < 0) render();
+});
+
+render();
+</script>
+</body>
+</html>
